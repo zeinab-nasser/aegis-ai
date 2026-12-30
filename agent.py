@@ -3,6 +3,7 @@ import os
 import subprocess
 import time
 import urllib.request
+from datetime import datetime, timezone
 from typing import TypedDict
 
 from dotenv import load_dotenv
@@ -13,7 +14,11 @@ load_dotenv(".env")
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 # Allow-list: the agent can only run these actions
-ACTIONS = {"start_db": ["docker", "compose", "start", "db"], "start_api": ["docker", "compose", "start", "api"]}
+ACTIONS = {
+    "start_db": ["docker", "compose", "start", "db"],
+    "start_api": ["docker", "compose", "start", "api"],
+}
+
 
 class State(TypedDict, total=False):
     evidence: dict
@@ -21,6 +26,7 @@ class State(TypedDict, total=False):
     proof: str
     action: str
     approved: bool
+    outcome: str
 
 
 def clean(logs):
@@ -65,7 +71,7 @@ def approve(state: State):
 
 
 def execute(state: State):
-    subprocess.run(ACTIONS[state["action"]], check=True)
+    subprocess.run(ACTIONS[state["action"]])
     return {}
 
 
@@ -75,10 +81,36 @@ def verify(state: State):
         try:
             with urllib.request.urlopen("http://localhost:8000/health", timeout=10):
                 print("\nVERIFIED: service is healthy again")
-                return {}
+                return {"outcome": "Fixed and verified"}
         except Exception:
             pass
     print("\nFAILED: service is still down. Call an engineer.")
+    return {"outcome": "Fix failed, service is still down"}
+
+
+def report(state: State):
+    if state["action"] not in ACTIONS:
+        outcome = "Escalated to an engineer, nothing was changed"
+    elif not state.get("approved"):
+        outcome = "Fix rejected by the engineer, nothing was changed"
+    else:
+        outcome = state["outcome"]
+
+    now = datetime.now(timezone.utc)
+    text = f"""# Incident report
+
+- Evidence collected (UTC): {state["evidence"]["time"]}
+- Report written (UTC): {now.isoformat()}
+- Root cause: {state["root_cause"]}
+- Evidence: {state["proof"]}
+- Proposed action: {state["action"]}
+- Outcome: {outcome}
+"""
+    os.makedirs("reports", exist_ok=True)
+    path = f"reports/incident-{now:%Y%m%d-%H%M%S}.md"
+    with open(path, "w", encoding="utf-8") as file:
+        file.write(text)
+    print("\nReport saved:", path)
     return {}
 
 
@@ -86,14 +118,14 @@ def after_diagnose(state: State):
     if state["action"] in ACTIONS:
         return "approve"
     print("\nNo safe action. An engineer is needed.")
-    return END
+    return "report"
 
 
 def after_approve(state: State):
     if state["approved"]:
         return "execute"
     print("\nCancelled. Nothing was changed.")
-    return END
+    return "report"
 
 
 graph = StateGraph(State)
@@ -101,11 +133,13 @@ graph.add_node("diagnose", diagnose)
 graph.add_node("approve", approve)
 graph.add_node("execute", execute)
 graph.add_node("verify", verify)
+graph.add_node("report", report)
 graph.add_edge(START, "diagnose")
-graph.add_conditional_edges("diagnose", after_diagnose, ["approve", END])
-graph.add_conditional_edges("approve", after_approve, ["execute", END])
+graph.add_conditional_edges("diagnose", after_diagnose, ["approve", "report"])
+graph.add_conditional_edges("approve", after_approve, ["execute", "report"])
 graph.add_edge("execute", "verify")
-graph.add_edge("verify", END)
+graph.add_edge("verify", "report")
+graph.add_edge("report", END)
 agent = graph.compile()
 
 if not os.getenv("GROQ_API_KEY"):

@@ -2,3 +2,4 @@
 *.jsonl
 evidence.json
 __pycache__/
+reports/
