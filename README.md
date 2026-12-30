@@ -32,21 +32,23 @@ Create a `.env` file:
 GROQ_API_KEY=your_key
 ```
 
-Terminal 1: `python watcher.py`
+Terminal 1 (approve the fix here with `y`):
 
-Terminal 2:
+```bash
+python watcher.py
+```
+
+Terminal 2 (break the service):
 
 ```bash
 python chaos.py break
-# wait for the watcher to collect evidence
-python agent.py
 ```
 
 ## Status
-Working for one fault: a stopped database. The agent is started manually after the evidence is collected.
+Working end to end for one fault: a stopped database. The watcher triggers the investigation and the agent automatically.
 
 ## Roadmap
-- [ ] Start the agent automatically from the watcher
+- [x] Start the agent automatically from the watcher
 - [ ] More fault types
 - [ ] Incident reports
 - [ ] RAG over runbooks

@@ -37,7 +37,8 @@ while True:
     if problem and not was_down:
         save_alert("firing", problem)
         subprocess.run(["python", "investigator.py"])
-    elif not problem and was_down:
+        subprocess.run(["python", "agent.py"])
+    elif not problem and was_down:        
         save_alert("resolved", "service is healthy again")
     was_down = problem is not None
     time.sleep(EVERY_SECONDS)
