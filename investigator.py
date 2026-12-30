@@ -1,5 +1,7 @@
 import json
 import subprocess
+import time
+import urllib.request
 from datetime import datetime, timezone
 
 # Evidence to collect: name -> command
@@ -15,7 +17,17 @@ def run(command):
     return result.stdout + result.stderr
 
 
+def probe():
+    # Send one request first, so a current error shows up in the logs
+    time.sleep(3)
+    try:
+        urllib.request.urlopen("http://localhost:8000/health", timeout=10).close()
+    except Exception:
+        pass
+
+
 def collect():
+    probe()
     evidence = {"time": datetime.now(timezone.utc).isoformat()}
     for name, command in COMMANDS.items():
         evidence[name] = run(command)
