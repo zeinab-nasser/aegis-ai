@@ -41,11 +41,11 @@ python watcher.py
 Terminal 2 (break the service):
 
 ```bash
-python chaos.py break
+python chaos.py break db    # or: api
 ```
 
 ## Status
-Working end to end for one fault: a stopped database. The watcher triggers the investigation and the agent automatically.
+Working end to end for two faults: a stopped database and a stopped API.
 
 ## Roadmap
 - [x] Start the agent automatically from the watcher
