@@ -15,6 +15,8 @@ flowchart LR
 
 The agent is built with LangGraph and uses a model hosted on Groq. It can only run actions from a fixed allow-list; anything else is escalated to an engineer.
 
+Before deciding, the agent retrieves the most relevant runbooks from `runbooks/` using TF-IDF search.
+
 ## Tech stack
 Python, FastAPI, PostgreSQL, Docker Compose, LangGraph, Groq
 
@@ -53,16 +55,16 @@ Each fault was injected 5 times with `python evaluate.py 5`.
 
 | Fault | Correct action | Avg agent time (s) |
 |---|---|---|
-| Stopped database | 5/5 | 2.7 |
-| Stopped API | 5/5 | 2.6 |
-| Wrong database password | 5/5 | 3.3 |
+| Stopped database | 5/5 | 4.1 |
+| Stopped API | 5/5 | 3.7 |
+| Wrong database password | 5/5 | 3.4 |
 
-Limitations: only three known faults, each tested on freshly created containers, and the prompt describes when to use each action.
+Limitations: only three known faults, each tested on freshly created containers, and the runbooks were written for these faults.
 
 ## Roadmap
 - [x] Start the agent automatically from the watcher
 - [ ] More fault types
 - [ ] Incident reports
-- [ ] RAG over runbooks
+- [x] RAG over runbooks
 - [ ] Metrics and traces
 - [ ] Evaluation: accuracy, time and cost
