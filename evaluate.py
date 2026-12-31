@@ -8,7 +8,8 @@ import time
 import urllib.request
 
 # fault name in chaos.py -> the action the agent should choose
-EXPECTED = {"db": "start_db", "api": "start_api", "password": "restore_api_config"}
+EXPECTED = {"db": "start_db", "api": "start_api", "password": "restore_api_config",
+            "table": "escalate"}
 ENV = {**os.environ, "PYTHONIOENCODING": "utf-8"}
 
 
@@ -58,6 +59,9 @@ try:
             except subprocess.CalledProcessError as error:
                 print(f"{fault} #{number}: ERROR\n{error.stderr}")
                 sys.exit("Evaluation stopped.")
+            finally:
+                if fault == "table":  # recreating containers does not restore the table
+                    run([sys.executable, "chaos.py", "fix", "table"])
             correct += action == expected
             times.append(seconds)
             print(f"{fault} #{number}: {action} {'OK' if action == expected else 'WRONG'} ({seconds:.1f}s)")

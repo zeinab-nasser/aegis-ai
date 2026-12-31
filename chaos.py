@@ -1,5 +1,5 @@
-"""python chaos.py break db|api|password
-   python chaos.py fix   db|api|password"""
+"""python chaos.py break db|api|password|table
+   python chaos.py fix   db|api|password|table"""
 import json
 import subprocess
 import sys
@@ -14,7 +14,8 @@ services:
 """
 
 ACTIONS = ["break", "fix"]
-FAULTS = {"db": "db_stopped", "api": "api_stopped", "password": "wrong_password"}
+FAULTS = {"db": "db_stopped", "api": "api_stopped", "password": "wrong_password",
+          "table": "missing_table"}
 
 if len(sys.argv) != 3 or sys.argv[1] not in ACTIONS or sys.argv[2] not in FAULTS:
     sys.exit(__doc__)
@@ -28,6 +29,10 @@ if target == "password":
         command += ["-f", "docker-compose.yml", "-f", "-"]
         override = WRONG_PASSWORD
     command += ["up", "-d", "--no-deps", "api"]
+elif target == "table":
+    old, new = ("orders", "orders_backup") if action == "break" else ("orders_backup", "orders")
+    command = ["docker", "compose", "exec", "-T", "db", "psql", "-U", "aegis", "-d", "shop",
+               "-c", f"ALTER TABLE {old} RENAME TO {new};"]
 else:
     command = ["docker", "compose", "stop" if action == "break" else "start", target]
 

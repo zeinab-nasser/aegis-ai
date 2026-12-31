@@ -43,11 +43,11 @@ python watcher.py
 Terminal 2 (break the service):
 
 ```bash
-python chaos.py break db    # or: api, password
+python chaos.py break db    # or: api, password, table
 ```
 
 ## Status
-Working end to end for three faults: a stopped database, a stopped API, and a wrong database password.
+Working end to end for four faults. A missing table is escalated to an engineer instead of being changed automatically.
 
 ## Evaluation
 
@@ -55,11 +55,12 @@ Each fault was injected 5 times with `python evaluate.py 5`.
 
 | Fault | Correct action | Avg agent time (s) |
 |---|---|---|
-| Stopped database | 5/5 | 4.1 |
-| Stopped API | 5/5 | 3.7 |
-| Wrong database password | 5/5 | 3.4 |
+| Stopped database | 5/5 | 3.6 |
+| Stopped API | 5/5 | 3.9 |
+| Wrong database password | 5/5 | 4.6 |
+| Missing table (must escalate) | 5/5 | 3.5 |
 
-Limitations: only three known faults, each tested on freshly created containers, and the runbooks were written for these faults.
+Limitations: only four known faults, each tested on freshly created containers, and the runbooks were written for these faults.
 
 ## Roadmap
 - [x] Start the agent automatically from the watcher

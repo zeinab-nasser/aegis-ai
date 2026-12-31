@@ -40,7 +40,7 @@ def query(sql):
 
 @app.get("/health")
 def health():
-    query("SELECT 1")
+    query("SELECT 1 FROM orders LIMIT 1")
     return {"status": "ok"}
 
 
