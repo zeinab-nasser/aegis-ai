@@ -47,6 +47,18 @@ python chaos.py break db    # or: api, password
 ## Status
 Working end to end for three faults: a stopped database, a stopped API, and a wrong database password.
 
+## Evaluation
+
+Each fault was injected 5 times with `python evaluate.py 5`.
+
+| Fault | Correct action | Avg agent time (s) |
+|---|---|---|
+| Stopped database | 5/5 | 2.7 |
+| Stopped API | 5/5 | 2.6 |
+| Wrong database password | 5/5 | 3.3 |
+
+Limitations: only three known faults, each tested on freshly created containers, and the prompt describes when to use each action.
+
 ## Roadmap
 - [x] Start the agent automatically from the watcher
 - [ ] More fault types
