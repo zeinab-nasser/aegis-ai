@@ -161,8 +161,9 @@ graph.add_edge("verify", "report")
 graph.add_edge("report", END)
 agent = graph.compile()
 
-if not os.getenv("GROQ_API_KEY"):
-    raise SystemExit("GROQ_API_KEY not found. Check the .env file.")
+if __name__ == "__main__":
+    if not os.getenv("GROQ_API_KEY"):
+        raise SystemExit("GROQ_API_KEY not found. Check the .env file.")
 
-with open("evidence.json", encoding="utf-8") as file:
-    agent.invoke({"evidence": json.load(file)})
+    with open("evidence.json", encoding="utf-8") as file:
+        agent.invoke({"evidence": json.load(file)})

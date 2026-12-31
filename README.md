@@ -45,6 +45,7 @@ Terminal 2 (break the service):
 ```bash
 python chaos.py break db    # or: api, password, table
 ```
+Web UI: `python -m streamlit run ui.py`
 
 ## Status
 Working end to end for four faults. A missing table is escalated to an engineer instead of being changed automatically.
