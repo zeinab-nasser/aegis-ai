@@ -71,7 +71,7 @@ GROQ_API_KEY=your_key
 Start the web UI:
 
 ```bash
-python -m streamlit run ui.py
+python -m streamlit run ui.py --server.address localhost
 ```
 
 Inject a fault from a second terminal:
