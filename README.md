@@ -3,6 +3,8 @@
 An agent that detects a service outage, collects evidence, diagnoses the root cause with an LLM,
 and applies a fix **only after human approval**.
 
+![Aegis AI web interface](ui.png)
+
 ## How it works
 
 ```mermaid
