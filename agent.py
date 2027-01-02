@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import sys
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -23,6 +24,9 @@ ACTIONS = {
 }
 
 
+MAX_ATTEMPTS = 3
+
+
 class State(TypedDict, total=False):
     evidence: dict
     root_cause: str
@@ -30,6 +34,9 @@ class State(TypedDict, total=False):
     action: str
     approved: bool
     outcome: str
+    error: str
+    fixed_at: str
+    history: list
 
 
 def clean(logs):
@@ -85,36 +92,58 @@ Do not add details that are not in the evidence.
 
 def approve(state: State):
     command = " ".join(ACTIONS[state["action"]])
-    reply = input(f"\nRun '{command}'? (y/n): ")
+    try:
+        reply = input(f"\nRun '{command}'? (y/n): ")
+    except EOFError:
+        reply = "n"
     return {"approved": reply.strip().lower() == "y"}
 
 
 def execute(state: State):
-    subprocess.run(ACTIONS[state["action"]])
-    return {}
+    fixed_at = datetime.now(timezone.utc).isoformat()
+    result = subprocess.run(ACTIONS[state["action"]], capture_output=True,
+                            encoding="utf-8", errors="replace")
+    print(result.stdout + result.stderr)
+    error = result.stderr.strip()[-500:] if result.returncode != 0 else ""
+    return {"fixed_at": fixed_at, "error": error}
 
 
 def verify(state: State):
+    outcome = "Fix failed, service is still down"
     for _ in range(10):
         time.sleep(3)
         try:
-            with urllib.request.urlopen("http://localhost:8000/health", timeout=10):
-                print("\nVERIFIED: service is healthy again")
-                return {"outcome": "Fixed and verified"}
+            urllib.request.urlopen("http://localhost:8000/health", timeout=10).close()
+            outcome = "Fixed and verified"
+            break
         except Exception:
             pass
-    print("\nFAILED: service is still down. Call an engineer.")
-    return {"outcome": "Fix failed, service is still down"}
+    print("\nVERIFIED: service is healthy again" if outcome == "Fixed and verified"
+          else "\nFAILED: service is still down.")
+
+    attempt = f"{state['action']}: {outcome}"
+    if state.get("error"):
+        attempt += f" (command error: {state['error']})"
+    return {"outcome": outcome, "history": state.get("history", []) + [attempt]}
+
+
+def investigate_again(state: State):
+    print("\nStill down, investigating again...")
+    subprocess.run([sys.executable, "investigator.py"], capture_output=True, check=True,
+                   env={**os.environ, "SINCE": state["fixed_at"]})
+    with open("evidence.json", encoding="utf-8") as file:
+        return {"evidence": json.load(file), "approved": False}
 
 
 def report(state: State):
     if state["action"] not in ACTIONS:
-        outcome = "Escalated to an engineer, nothing was changed"
+        outcome = "Escalated to an engineer"
     elif not state.get("approved"):
-        outcome = "Fix rejected by the engineer, nothing was changed"
+        outcome = "Fix rejected by the engineer"
     else:
         outcome = state["outcome"]
 
+    attempts = state.get("history", [])
     now = datetime.now(timezone.utc)
     text = f"""# Incident report
 
@@ -125,6 +154,8 @@ def report(state: State):
 - Proposed action: {state["action"]}
 - Outcome: {outcome}
 """
+    if attempts:
+        text += "\n## Fix attempts\n" + "".join(f"{n}. {a}\n" for n, a in enumerate(attempts, 1))
     os.makedirs("reports", exist_ok=True)
     path = f"reports/incident-{now:%Y%m%d-%H%M%S}.md"
     with open(path, "w", encoding="utf-8") as file:
@@ -147,17 +178,28 @@ def after_approve(state: State):
     return "report"
 
 
+def after_verify(state: State):
+    if state["outcome"] == "Fixed and verified":
+        return "report"
+    if len(state["history"]) >= MAX_ATTEMPTS:
+        print("\nToo many attempts. Call an engineer.")
+        return "report"
+    return "investigate_again"
+
+
 graph = StateGraph(State)
 graph.add_node("diagnose", diagnose)
 graph.add_node("approve", approve)
 graph.add_node("execute", execute)
 graph.add_node("verify", verify)
+graph.add_node("investigate_again", investigate_again)
 graph.add_node("report", report)
 graph.add_edge(START, "diagnose")
 graph.add_conditional_edges("diagnose", after_diagnose, ["approve", "report"])
 graph.add_conditional_edges("approve", after_approve, ["execute", "report"])
 graph.add_edge("execute", "verify")
-graph.add_edge("verify", "report")
+graph.add_conditional_edges("verify", after_verify, ["investigate_again", "report"])
+graph.add_edge("investigate_again", "diagnose")
 graph.add_edge("report", END)
 agent = graph.compile()
 

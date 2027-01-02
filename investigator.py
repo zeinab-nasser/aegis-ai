@@ -1,14 +1,18 @@
 import json
+import os
 import subprocess
 import time
 import urllib.request
 from datetime import datetime, timezone
 
+# After a fix, SINCE limits the logs to what happened after it
+SINCE = os.getenv("SINCE", "5m")
+
 # Evidence to collect: name -> command
 COMMANDS = {
     "containers": ["docker", "compose", "ps", "-a"],
-    "api_logs": ["docker", "compose", "logs", "api", "--since", "5m", "--tail", "50"],
-    "db_logs": ["docker", "compose", "logs", "db", "--since", "5m", "--tail", "50"],
+    "api_logs": ["docker", "compose", "logs", "api", "--since", SINCE, "--tail", "50"],
+    "db_logs": ["docker", "compose", "logs", "db", "--since", SINCE, "--tail", "50"],
 }
 
 
