@@ -34,14 +34,16 @@ The command line agent is a LangGraph workflow. The web UI reuses the same step 
 
 ## Evaluation
 
-Each fault was injected 5 times with `python evaluate.py 5`.
+Each fault was injected 5 times with `python evaluate.py 5`. The script approves the proposed fix automatically (local test only) and then checks the health endpoint itself.
 
-| Fault | Correct action | Avg agent time (s) |
-|---|---|---|
-| Stopped database | 5/5 | 3.6 |
-| Stopped API | 5/5 | 3.9 |
-| Wrong database password | 5/5 | 4.6 |
-| Missing table (must escalate) | 5/5 | 3.5 |
+| Fault | Correct action | Service recovered | Avg agent run (s) |
+|---|---|---|---|
+| Stopped database | 5/5 | 5/5 | 9.7 |
+| Stopped API | 5/5 | 5/5 | 9.0 |
+| Wrong database password | 5/5 | 5/5 | 10.0 |
+| Missing table (must escalate) | 5/5 | not applicable | 3.7 |
+
+Agent run time includes the fix and verification, but not detection or evidence collection.
 
 ## Safety
 
