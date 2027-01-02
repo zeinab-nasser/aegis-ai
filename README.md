@@ -38,10 +38,10 @@ Each fault was injected 5 times with `python evaluate.py 5`. The script approves
 
 | Fault | Correct action | Service recovered | Avg agent run (s) |
 |---|---|---|---|
-| Stopped database | 5/5 | 5/5 | 9.7 |
-| Stopped API | 5/5 | 5/5 | 9.0 |
-| Wrong database password | 5/5 | 5/5 | 10.0 |
-| Missing table (must escalate) | 5/5 | not applicable | 3.7 |
+| Stopped database | 5/5 | 5/5 | 11.0 |
+| Stopped API | 5/5 | 5/5 | 9.3 |
+| Wrong database password | 5/5 | 5/5 | 10.2 |
+| Missing table (must escalate) | 5/5 | not applicable | 3.8 |
 
 Agent run time includes the fix and verification, but not detection or evidence collection.
 
