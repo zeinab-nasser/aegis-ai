@@ -74,6 +74,11 @@ if incident:
     for number, (column, name) in enumerate(zip(st.columns(5), steps), start=1):
         column.markdown(f"{'✅' if number <= reached else '⬜'} **{name}**")
 
+    if incident.get("history"):
+        st.subheader("Fix attempts")
+        for number, attempt in enumerate(incident["history"], start=1):
+            st.warning(f"{number}. {attempt}")
+
     st.subheader("Diagnosis")
     st.write("**Root cause:**", incident["root_cause"])
     st.write("**Evidence:**")
@@ -93,9 +98,15 @@ if incident:
         if approve.button("Approve", type="primary", use_container_width=True):
             incident["approved"] = True
             with st.spinner("Fixing and verifying..."):
-                agent.execute(incident)
+                incident.update(agent.execute(incident))
                 incident.update(agent.verify(incident))
-            close(incident)
+            fixed = incident["outcome"] == "Fixed and verified"
+            if fixed or len(incident["history"]) >= agent.MAX_ATTEMPTS:
+                close(incident)
+            with st.spinner("Still down, investigating again..."):
+                incident.update(agent.investigate_again(incident))
+                incident.update(agent.diagnose(incident))
+            st.rerun()
         if reject.button("Reject", use_container_width=True):
             incident["approved"] = False
             incident["outcome"] = "Fix rejected, nothing was changed"

@@ -50,6 +50,7 @@ Agent run time includes the fix and verification, but not detection or evidence 
 - The model cannot run arbitrary commands, only a fixed allow-list.
 - Every fix needs human approval.
 - Log text is treated as data, not as instructions (a prompt rule, not a guarantee).
+- If a fix does not recover the service, the agent investigates again (up to 3 fix attempts) and records each attempt in the report.
 
 ## Tech stack
 
