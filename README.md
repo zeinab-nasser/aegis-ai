@@ -1,28 +1,60 @@
-# Aegis AI – Autonomous Incident Response Agent
+# 🛡️ Aegis AI – Incident Response Agent
 
-An agent that detects a service outage, collects evidence, diagnoses the root cause with an LLM,
-and applies a fix **only after human approval**.
+Aegis detects a service outage, collects evidence, finds the likely root cause with an LLM and runbook retrieval, and applies a fix **only after human approval**.
 
 ![Aegis AI web interface](ui.png)
 
 ## How it works
 
 ```mermaid
-flowchart LR
-  W[watcher.py<br>health check] --> I[investigator.py<br>containers and logs]
-  I --> D[agent.py<br>diagnosis]
-  D --> H{Human approval}
-  H -->|yes| F[Start database] --> V[Verify /health]
+flowchart TD
+  A[Health check fails] --> B[Collect container status and logs]
+  B --> C[Retrieve relevant runbooks - TF-IDF]
+  C --> D[LLM diagnosis]
+  D --> E{Allow-listed action?}
+  E -->|no| R[Escalate to an engineer]
+  E -->|yes| F{Human approval}
+  F -->|rejected| N[Nothing is changed]
+  F -->|approved| G[Run the fix] --> H[Verify health]
+  R --> I[Incident report]
+  N --> I
+  H --> I
 ```
 
-The agent is built with LangGraph and uses a model hosted on Groq. It can only run actions from a fixed allow-list; anything else is escalated to an engineer.
+The command line agent is a LangGraph workflow. The web UI reuses the same step functions.
 
-Before deciding, the agent retrieves the most relevant runbooks from `runbooks/` using TF-IDF search.
+## Supported faults
+
+| Fault | What the agent proposes |
+|---|---|
+| Stopped database | Start the database |
+| Stopped API | Start the API |
+| Wrong database password | Restore the API configuration |
+| Missing table | Escalate to an engineer |
+
+## Evaluation
+
+Each fault was injected 5 times with `python evaluate.py 5`.
+
+| Fault | Correct action | Avg agent time (s) |
+|---|---|---|
+| Stopped database | 5/5 | 3.6 |
+| Stopped API | 5/5 | 3.9 |
+| Wrong database password | 5/5 | 4.6 |
+| Missing table (must escalate) | 5/5 | 3.5 |
+
+## Safety
+
+- The model cannot run arbitrary commands, only a fixed allow-list.
+- Every fix needs human approval.
+- Log text is treated as data, not as instructions (a prompt rule, not a guarantee).
 
 ## Tech stack
-Python, FastAPI, PostgreSQL, Docker Compose, LangGraph, Groq
+
+Python, LangGraph, Groq, scikit-learn, FastAPI, PostgreSQL, Docker Compose, Streamlit
 
 ## Run it
+
 Requirements: Docker Desktop, Python 3.12, a Groq API key.
 
 ```bash
@@ -36,39 +68,29 @@ Create a `.env` file:
 GROQ_API_KEY=your_key
 ```
 
-Terminal 1 (approve the fix here with `y`):
+Start the web UI:
 
 ```bash
-python watcher.py
+python -m streamlit run ui.py
 ```
 
-Terminal 2 (break the service):
+Inject a fault from a second terminal:
 
 ```bash
 python chaos.py break db    # or: api, password, table
+python chaos.py fix table   # needed after the table fault
 ```
-Web UI: `python -m streamlit run ui.py`
 
-## Status
-Working end to end for four faults. A missing table is escalated to an engineer instead of being changed automatically.
+To use the command line instead of the UI, run `python watcher.py`.
 
-## Evaluation
+## Limitations
 
-Each fault was injected 5 times with `python evaluate.py 5`.
-
-| Fault | Correct action | Avg agent time (s) |
-|---|---|---|
-| Stopped database | 5/5 | 3.6 |
-| Stopped API | 5/5 | 3.9 |
-| Wrong database password | 5/5 | 4.6 |
-| Missing table (must escalate) | 5/5 | 3.5 |
-
-Limitations: only four known faults, each tested on freshly created containers, and the runbooks were written for these faults.
+- Only four known faults, each tested on freshly created containers.
+- The runbooks were written for these faults.
+- Runs locally, with no authentication on the UI.
 
 ## Roadmap
-- [x] Start the agent automatically from the watcher
-- [ ] More fault types
-- [ ] Incident reports
-- [x] RAG over runbooks
-- [ ] Metrics and traces
-- [ ] Evaluation: accuracy, time and cost
+
+- [ ] Metrics (memory, latency) and slow-service faults
+- [ ] Traces
+- [ ] Demo video
